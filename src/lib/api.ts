@@ -3,17 +3,20 @@ import { API_URL, DEFAULT_PREFIX, HIDDEN_GROUPS, STATUS_URL } from "@/config";
 export interface Command {
   name: string; aliases: string[]; description: string; usage: string; subcommands: Command[];
   permissions?: string[]; // undefined when the API does not send it
+  premium: boolean;
 }
 export interface Group { id: string; slug: string; name: string; commands: Command[]; count: number }
 
 interface RawCommand {
   name: string; aliases?: string[]; description?: string; usage?: string;
   hidden?: boolean; subcommands?: RawCommand[]; permissions?: string[];
+  premium?: boolean;
 }
 interface RawGroup { group: string; commands: RawCommand[] }
 
 const hidden = new Set(HIDDEN_GROUPS.map((g) => g.toLowerCase()));
 const PLACEHOLDER = /<function get_prefix at 0x[0-9a-f]+>/gi;
+const STAR = /^\s*⭐\s*/;
 
 export const slugify = (s: string) =>
   s.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -26,14 +29,18 @@ export function displayGroup(name: string) {
 const cleanUsage = (u?: string) =>
   `${DEFAULT_PREFIX}${(u ?? "").replace(PLACEHOLDER, "").trim()}`;
 
-function normCommand(c: RawCommand): Command {
+// inherited = the parent command is premium, so its subcommands are too
+function normCommand(c: RawCommand, inherited = false): Command {
+  const desc = (c.description ?? "").trim();
+  const premium = inherited || c.premium === true || STAR.test(desc);
   return {
     name: c.name,
     aliases: c.aliases ?? [],
-    description: (c.description ?? "").trim(),
+    description: desc.replace(STAR, ""),
     usage: cleanUsage(c.usage),
     permissions: Array.isArray(c.permissions) ? c.permissions : undefined,
-    subcommands: (c.subcommands ?? []).filter((s) => !s.hidden).map(normCommand),
+    premium,
+    subcommands: (c.subcommands ?? []).filter((s) => !s.hidden).map((s) => normCommand(s, premium)),
   };
 }
 
@@ -45,7 +52,7 @@ export function normalize(raw: RawGroup[]): Group[] {
   return raw
     .filter((g) => !hidden.has(g.group.trim().toLowerCase()))
     .map((g) => {
-      const commands = g.commands.filter((c) => !c.hidden).map(normCommand);
+      const commands = g.commands.filter((c) => !c.hidden).map((c) => normCommand(c));
       const slug = slugify(g.group);
       return { id: slug, slug, name: displayGroup(g.group), commands, count: countCommands(commands) };
     })
