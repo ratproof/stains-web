@@ -1,6 +1,8 @@
 import { slugify, type Command } from "@/lib/api";
 import { CopyButton } from "./CopyButton";
 
+const PREMIUM_ICON = "https://stains.bot/premium.png";
+
 // <required> and [optional] and [x=default] tokens from the usage string
 function parseArgs(usage: string) {
   return (usage.match(/<[^>]+>|\[[^\]]+\]/g) ?? []).map((t) => {
@@ -21,7 +23,20 @@ export function CommandCard({ cmd, highlighted }: { cmd: Command; highlighted: b
           <h3 className="break-words text-xl font-medium tracking-tight">{cmd.name}</h3>
           <CopyButton text={cmd.usage} />
         </div>
-        {cmd.description && <p className="mt-2 text-[15px] text-muted">{cmd.description}</p>}
+        {(cmd.description || cmd.premium) && (
+          <p className="mt-2 text-[15px] text-muted">
+            {cmd.premium && (
+              <img
+                src={PREMIUM_ICON}
+                alt="Premium"
+                title="Premium"
+                draggable={false}
+                className="mr-1.5 inline-block h-4 w-4 align-[-2px]"
+              />
+            )}
+            {cmd.description}
+          </p>
+        )}
       </div>
       <div className="space-y-5 border-t border-line p-6">
         <div>
